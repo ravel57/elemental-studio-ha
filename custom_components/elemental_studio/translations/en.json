@@ -1,0 +1,33 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Elemental Studio",
+        "data": {
+          "url": "Network core HTTPS URL",
+          "token": "Home Assistant token"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Update the Elemental Studio token",
+        "data": {
+          "token": "Home Assistant token"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not read actions. Check the URL, certificate, and network core settings.",
+      "invalid_auth": "Enter the 64-character hexadecimal token from the Elemental configuration.",
+      "invalid_url": "Enter an HTTPS origin such as https://elemental.example.org:47825."
+    },
+    "abort": {
+      "already_configured": "This network core is already configured.",
+      "reauth_successful": "The Elemental Studio token was updated."
+    }
+  },
+  "exceptions": {
+    "press_failed": {
+      "message": "Elemental Studio did not confirm the action."
+    }
+  }
+}

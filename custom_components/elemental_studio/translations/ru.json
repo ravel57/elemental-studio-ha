@@ -1,0 +1,33 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Подключение к Elemental Studio",
+        "data": {
+          "url": "HTTPS-адрес сетевого ядра",
+          "token": "Токен Home Assistant"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Обновление токена Elemental Studio",
+        "data": {
+          "token": "Токен Home Assistant"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Не удалось получить список действий. Проверьте адрес, сертификат и настройки сетевого ядра.",
+      "invalid_auth": "Введите токен из конфигурации Elemental. Токен состоит из 64 шестнадцатеричных символов.",
+      "invalid_url": "Укажите HTTPS-адрес в формате https://elemental.example.org:47825."
+    },
+    "abort": {
+      "already_configured": "Это сетевое ядро уже подключено.",
+      "reauth_successful": "Токен Elemental Studio обновлён."
+    }
+  },
+  "exceptions": {
+    "press_failed": {
+      "message": "Elemental Studio не подтвердил выполнение действия."
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "domain": "elemental_studio",
+  "name": "Elemental Studio",
+  "codeowners": [
+    "@YashaLom"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/ravel57/elemental-studio-ha#readme",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/ravel57/elemental-studio-ha/issues",
+  "version": "0.1.0"
+}

@@ -1,0 +1,11 @@
+{
+  "token": "REPLACE_WITH_64_HEX_CHARACTERS",
+  "actions": [
+    {
+      "id": "evening_lights",
+      "name": "Вечерняя подсветка",
+      "board": "AA:BB:CC:DD:EE:FF",
+      "input": "evening"
+    }
+  ]
+}
