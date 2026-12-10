@@ -84,8 +84,8 @@ class ElementalCoordinator(DataUpdateCoordinator[ElementalData]):
                 ):
                     raise ElementalError("Elemental light is unavailable")
                 supports_effects = self.data.light.effect is not None
-                if effect is not None and not supports_effects:
-                    raise ElementalError("The board graph does not support effects")
+                if effect is not None and not (supports_effects and 0 <= effect <= self.data.light.effect_max):
+                    raise ElementalError("The board graph does not support this effect")
                 if rgb is not None and supports_effects and effect is None:
                     effect = 0
                 state = await self.api.async_set_light(

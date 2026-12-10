@@ -21,8 +21,14 @@ _PULSE_MS = 250
 _RGB_CHANNELS = ("ha_red", "ha_green", "ha_blue")
 _LIGHT_PORTS = frozenset((*_RGB_CHANNELS, "ha_level", "ha_on"))
 _EFFECT_PORT = "ha_effect"
+_EFFECT_MAX_PORT = "ha_effect_max"
 # Use scene names recognized by Yandex Smart Home. Positions are graph values.
-LIGHT_EFFECTS = ("off", "Фантазия", "Гирлянда", "Огонь")
+LIGHT_EFFECTS = (
+    "off", "Фантазия", "Гирлянда", "Огонь",
+    "Тревога", "Алиса", "Ужин", "Джунгли", "Кино", "Неон", "Ночь", "Океан",
+    "Вечеринка", "Чтение", "Отдых", "Романтика", "Сирена", "Рассвет", "Закат",
+)
+_LEGACY_EFFECT_MAX = 3
 
 
 class UnsupportedBoard(ElementalError):
@@ -46,6 +52,7 @@ class RGBState:
     rgb_color: tuple[int, int, int]
     brightness: int
     effect: int | None = None
+    effect_max: int = 0
 
 
 class DirectBoardClient:
@@ -125,7 +132,10 @@ class DirectBoardClient:
                 return BoardCatalog({}, True, _EFFECT_PORT in names & output_names)
         if manifest.get("lease") is not True:
             raise UnsupportedBoard("Board does not support timed button presses")
-        return BoardCatalog({name: name for name in sorted(names - _LIGHT_PORTS - {_EFFECT_PORT})}, False)
+        return BoardCatalog(
+            {name: name for name in sorted(names - _LIGHT_PORTS - {_EFFECT_PORT, _EFFECT_MAX_PORT})},
+            False,
+        )
 
     @staticmethod
     def _control_names(items: list) -> set[str]:
@@ -150,14 +160,20 @@ class DirectBoardClient:
             if separator:
                 values[name] = value
         effect = None
+        effect_max = 0
         try:
             channels = [float(values[name.encode("ascii")]) for name in _RGB_CHANNELS]
             red, green, blue, level, power = (
                 *channels, float(values[b"ha_level"]), float(values[b"ha_on"])
             )
             if effects:
+                # The original RGB graph has three effects and no limit indicator.
+                effect_max = min(
+                    len(LIGHT_EFFECTS) - 1,
+                    int(values.get(_EFFECT_MAX_PORT.encode("ascii"), _LEGACY_EFFECT_MAX)),
+                )
                 effect = int(values[_EFFECT_PORT.encode("ascii")])
-                if not 0 <= effect < len(LIGHT_EFFECTS):
+                if effect_max < 1 or not 0 <= effect <= effect_max:
                     raise ValueError("Invalid graph effect")
         except (KeyError, ValueError) as err:
             raise ElementalError("The RGB graph has not reported all light settings") from err
@@ -172,6 +188,7 @@ class DirectBoardClient:
             (to_byte(red), to_byte(green), to_byte(blue)),
             to_byte(level),
             effect,
+            effect_max,
         )
 
     async def async_set_light(

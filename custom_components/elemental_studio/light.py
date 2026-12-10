@@ -87,7 +87,8 @@ class ElementalLight(CoordinatorEntity[ElementalCoordinator], LightEntity):
 
     @property
     def effect_list(self) -> list[str] | None:
-        return list(LIGHT_EFFECTS) if self.effect is not None else None
+        state = self.coordinator.data.light
+        return list(LIGHT_EFFECTS[:state.effect_max + 1]) if state is not None and state.effect_max else None
 
     @property
     def supported_features(self) -> LightEntityFeature:
