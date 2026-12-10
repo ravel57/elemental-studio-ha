@@ -47,6 +47,9 @@
   "exceptions": {
     "press_failed": {
       "message": "Elemental Studio did not confirm the action."
+    },
+    "light_failed": {
+      "message": "The Elemental board did not confirm the RGB light settings."
     }
   }
 }

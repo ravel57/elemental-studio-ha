@@ -43,7 +43,7 @@ class ElementalConfigFlow(ConfigFlow, domain=DOMAIN):
                 port = user_input[CONF_PORT]
                 client = DirectBoardClient(host, port, bytes.fromhex(key))
                 try:
-                    await client.async_actions()
+                    await client.async_catalog()
                 except UnsupportedBoard:
                     errors["base"] = "unsupported_board"
                 except ElementalError:

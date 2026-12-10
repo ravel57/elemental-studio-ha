@@ -47,6 +47,9 @@
   "exceptions": {
     "press_failed": {
       "message": "Elemental Studio не подтвердил выполнение действия."
+    },
+    "light_failed": {
+      "message": "Плата Elemental не подтвердила параметры RGB-ленты."
     }
   }
 }

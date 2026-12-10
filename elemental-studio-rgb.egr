@@ -1,0 +1,186 @@
+{
+ "schema": "elemental.graph",
+ "version": 1,
+ "tick_hz": 100,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "src.net",
+   "x": 0,
+   "y": 0,
+   "params": {
+    "name": "ha_red",
+    "value": 1
+   }
+  },
+  {
+   "id": 11,
+   "type": "dev.remote_out",
+   "x": 290,
+   "y": 0,
+   "params": {
+    "name": "ha_red"
+   }
+  },
+  {
+   "id": 2,
+   "type": "src.net",
+   "x": 0,
+   "y": 167,
+   "params": {
+    "name": "ha_green",
+    "value": 1
+   }
+  },
+  {
+   "id": 12,
+   "type": "dev.remote_out",
+   "x": 290,
+   "y": 167,
+   "params": {
+    "name": "ha_green"
+   }
+  },
+  {
+   "id": 3,
+   "type": "src.net",
+   "x": 0,
+   "y": 334,
+   "params": {
+    "name": "ha_blue",
+    "value": 1
+   }
+  },
+  {
+   "id": 13,
+   "type": "dev.remote_out",
+   "x": 290,
+   "y": 334,
+   "params": {
+    "name": "ha_blue"
+   }
+  },
+  {
+   "id": 4,
+   "type": "src.net",
+   "x": 0,
+   "y": 501,
+   "params": {
+    "name": "ha_level",
+    "value": 0.35
+   }
+  },
+  {
+   "id": 14,
+   "type": "dev.remote_out",
+   "x": 290,
+   "y": 501,
+   "params": {
+    "name": "ha_level"
+   }
+  },
+  {
+   "id": 5,
+   "type": "src.net",
+   "x": 0,
+   "y": 668,
+   "params": {
+    "name": "ha_on",
+    "value": 0
+   }
+  },
+  {
+   "id": 15,
+   "type": "dev.remote_out",
+   "x": 290,
+   "y": 668,
+   "params": {
+    "name": "ha_on"
+   }
+  },
+  {
+   "id": 20,
+   "type": "color.rgb",
+   "x": 590,
+   "y": 258
+  },
+  {
+   "id": 21,
+   "type": "led.out",
+   "x": 875,
+   "y": 258,
+   "params": {
+    "matrix": 0,
+    "shape": "fill"
+   }
+  }
+ ],
+ "links": [
+  [
+   1,
+   "out",
+   11,
+   "in"
+  ],
+  [
+   1,
+   "out",
+   20,
+   "r"
+  ],
+  [
+   2,
+   "out",
+   12,
+   "in"
+  ],
+  [
+   2,
+   "out",
+   20,
+   "g"
+  ],
+  [
+   3,
+   "out",
+   13,
+   "in"
+  ],
+  [
+   3,
+   "out",
+   20,
+   "b"
+  ],
+  [
+   4,
+   "out",
+   14,
+   "in"
+  ],
+  [
+   4,
+   "out",
+   21,
+   "level"
+  ],
+  [
+   5,
+   "out",
+   15,
+   "in"
+  ],
+  [
+   5,
+   "out",
+   21,
+   "on"
+  ],
+  [
+   20,
+   "out",
+   21,
+   "color"
+  ]
+ ]
+}

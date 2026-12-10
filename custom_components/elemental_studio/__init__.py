@@ -1,5 +1,7 @@
 """Set up Elemental Studio in Home Assistant."""
 
+from asyncio import Lock
+from dataclasses import dataclass, replace
 from datetime import timedelta
 import logging
 
@@ -12,13 +14,21 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .api import ElementalAuthError, ElementalClient, ElementalError, parse_origin
 from .const import CONF_BOARD_KEY, DOMAIN
-from .direct import DirectBoardClient
+from .direct import DirectBoardClient, RGBState
 
 _LOGGER = logging.getLogger(__name__)
 _PLATFORMS = [Platform.BUTTON]
 
 
-class ElementalCoordinator(DataUpdateCoordinator[dict[str, str]]):
+@dataclass(frozen=True)
+class ElementalData:
+    """Controls and current state reported by the configured endpoint."""
+
+    actions: dict[str, str]
+    light: RGBState | None = None
+
+
+class ElementalCoordinator(DataUpdateCoordinator[ElementalData]):
     """Track the action catalog and reachability of Elemental."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -30,6 +40,7 @@ class ElementalCoordinator(DataUpdateCoordinator[dict[str, str]]):
             update_interval=timedelta(seconds=30),
             always_update=False,
         )
+        self._state_lock = Lock()
         if CONF_BOARD_KEY in entry.data:
             self.api = DirectBoardClient(
                 entry.data[CONF_HOST],
@@ -43,16 +54,43 @@ class ElementalCoordinator(DataUpdateCoordinator[dict[str, str]]):
                 entry.data[CONF_TOKEN],
             )
 
-    async def _async_update_data(self) -> dict[str, str]:
+    async def _async_update_data(self) -> ElementalData:
         try:
-            return await self.api.async_actions()
+            async with self._state_lock:
+                if isinstance(self.api, DirectBoardClient):
+                    catalog = await self.api.async_catalog()
+                    light = await self.api.async_read_light() if catalog.rgb else None
+                    return ElementalData(catalog.actions, light)
+                return ElementalData(await self.api.async_actions())
         except ElementalAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except ElementalError as err:
             raise UpdateFailed(str(err)) from err
 
+    async def async_set_light(
+        self, is_on: bool, rgb: tuple[int, int, int] | None = None, brightness: int | None = None
+    ) -> None:
+        """Publish the state confirmed by the board after changing the light."""
+        try:
+            async with self._state_lock:
+                if (
+                    not isinstance(self.api, DirectBoardClient)
+                    or not self.last_update_success
+                    or self.data.light is None
+                ):
+                    raise ElementalError("Elemental light is unavailable")
+                state = await self.api.async_set_light(is_on, rgb, brightness)
+                self.async_set_updated_data(replace(self.data, light=state))
+        except ElementalError:
+            await self.async_request_refresh()
+            raise
+
 
 type ElementalConfigEntry = ConfigEntry[ElementalCoordinator]
+
+
+def _platforms(entry: ElementalConfigEntry) -> list[Platform]:
+    return [*_PLATFORMS, Platform.LIGHT] if CONF_BOARD_KEY in entry.data else _PLATFORMS
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ElementalConfigEntry) -> bool:
@@ -60,10 +98,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ElementalConfigEntry) ->
     coordinator = ElementalCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
-    await hass.config_entries.async_forward_entry_setups(entry, _PLATFORMS)
+    await hass.config_entries.async_forward_entry_setups(entry, _platforms(entry))
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ElementalConfigEntry) -> bool:
-    """Unload the action buttons."""
-    return await hass.config_entries.async_unload_platforms(entry, _PLATFORMS)
+    """Unload the board's entities."""
+    return await hass.config_entries.async_unload_platforms(entry, _platforms(entry))

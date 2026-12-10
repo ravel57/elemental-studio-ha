@@ -23,7 +23,7 @@ async def async_setup_entry(
 
     @callback
     def add_new_actions() -> None:
-        new_ids = [action_id for action_id in coordinator.data if action_id not in added]
+        new_ids = [action_id for action_id in coordinator.data.actions if action_id not in added]
         added.update(new_ids)
         async_add_entities(
             [ElementalButton(coordinator, entry, action_id) for action_id in new_ids]
@@ -44,7 +44,7 @@ class ElementalButton(CoordinatorEntity[ElementalCoordinator], ButtonEntity):
         super().__init__(coordinator)
         self._action_id = action_id
         self._attr_unique_id = f"{entry.entry_id}_{action_id}"
-        self._attr_name = coordinator.data[action_id]
+        self._attr_name = coordinator.data.actions[action_id]
         if CONF_BOARD_KEY in entry.data:
             self._attr_device_info = DeviceInfo(
                 identifiers={(DOMAIN, entry.entry_id)},
@@ -54,11 +54,11 @@ class ElementalButton(CoordinatorEntity[ElementalCoordinator], ButtonEntity):
 
     @property
     def available(self) -> bool:
-        return super().available and self._action_id in self.coordinator.data
+        return super().available and self._action_id in self.coordinator.data.actions
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        self._attr_name = self.coordinator.data.get(self._action_id, self._attr_name)
+        self._attr_name = self.coordinator.data.actions.get(self._action_id, self._attr_name)
         super()._handle_coordinator_update()
 
     async def async_press(self) -> None:

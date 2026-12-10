@@ -1,7 +1,9 @@
 """Exchange encrypted Remote protocol datagrams with an Elemental board."""
 
 import asyncio
+from dataclasses import dataclass
 import json
+import math
 import re
 import socket
 import struct
@@ -16,10 +18,29 @@ _MANIFEST_PAGE = re.compile(rb"manifest ([0-9]{1,2})/([0-9]{1,2}) ")
 _COUNTER_MASK = 0xFFFFFFFF
 _TIMEOUT = 1.5
 _PULSE_MS = 250
+_RGB_CHANNELS = ("ha_red", "ha_green", "ha_blue")
+_LIGHT_PORTS = frozenset((*_RGB_CHANNELS, "ha_level", "ha_on"))
 
 
 class UnsupportedBoard(ElementalError):
     """The board firmware does not publish an action catalog with button leases."""
+
+
+@dataclass(frozen=True)
+class BoardCatalog:
+    """Controls declared by the board graph."""
+
+    actions: dict[str, str]
+    rgb: bool
+
+
+@dataclass(frozen=True)
+class RGBState:
+    """The graph's light state in Home Assistant units."""
+
+    is_on: bool
+    rgb_color: tuple[int, int, int]
+    brightness: int
 
 
 class DirectBoardClient:
@@ -66,8 +87,8 @@ class DirectBoardClient:
                 raise ElementalError("No authenticated reply from the board") from err
         raise ElementalError("Could not synchronize the board command counter")
 
-    async def async_actions(self) -> dict[str, str]:
-        """Read the board's manifest and expose the same input names as Remote."""
+    async def async_catalog(self) -> BoardCatalog:
+        """Find the RGB interface or the standalone buttons in the board graph."""
         parts: list[bytes] = []
         total = None
         for page in range(64):
@@ -88,21 +109,86 @@ class DirectBoardClient:
             raise ElementalError("Invalid or changed board manifest") from err
         if not isinstance(manifest, dict) or manifest.get("schema") != "elemental.manifest":
             raise UnsupportedBoard("Board does not provide an Elemental manifest")
-        if manifest.get("lease") is not True:
-            raise UnsupportedBoard("Board does not support timed button presses")
         inputs = manifest.get("in")
         if not isinstance(inputs, list):
             raise ElementalError("Invalid board inputs")
-        actions = {}
-        for item in inputs:
+        names = self._control_names(inputs)
+        outputs = manifest.get("out")
+        if (
+            _LIGHT_PORTS <= names
+            and isinstance(outputs, list)
+            and _LIGHT_PORTS <= self._control_names(outputs)
+        ):
+            return BoardCatalog({}, True)
+        if manifest.get("lease") is not True:
+            raise UnsupportedBoard("Board does not support timed button presses")
+        return BoardCatalog({name: name for name in sorted(names - _LIGHT_PORTS)}, False)
+
+    @staticmethod
+    def _control_names(items: list) -> set[str]:
+        return {
+            name
+            for item in items
+            if isinstance(item, dict)
+            and not item.get("link")
+            and isinstance(name := item.get("name"), str)
+            and _INPUT_NAME.fullmatch(name)
+        }
+
+    async def async_read_light(self) -> RGBState:
+        """Read the graph's actual RGB settings from its network indicators."""
+        reply = await self._exchange(b"?states")
+        heading, _, fields = reply.partition(b" ")
+        if heading != b"states":
+            raise ElementalError("Invalid board state response")
+        values = {}
+        for field in fields.split():
+            name, separator, value = field.partition(b"=")
+            if separator:
+                values[name] = value
+        try:
+            channels = [float(values[name.encode("ascii")]) for name in _RGB_CHANNELS]
+            red, green, blue, level, power = (
+                *channels, float(values[b"ha_level"]), float(values[b"ha_on"])
+            )
+        except (KeyError, ValueError) as err:
+            raise ElementalError("The RGB graph has not reported all light settings") from err
+        if not all(math.isfinite(value) for value in (red, green, blue, level, power)):
+            raise ElementalError("Invalid RGB state")
+
+        def to_byte(value: float) -> int:
+            return round(255 * min(1.0, max(0.0, value)))
+
+        return RGBState(
+            power >= 0.5,
+            (to_byte(red), to_byte(green), to_byte(blue)),
+            to_byte(level),
+        )
+
+    async def async_set_light(
+        self, is_on: bool, rgb: tuple[int, int, int] | None, brightness: int | None
+    ) -> RGBState:
+        """Set only the requested fields, then read the result after the graph tick."""
+        values = {}
+        if rgb is not None:
+            values.update(zip(_RGB_CHANNELS, (channel / 255 for channel in rgb), strict=True))
+        if brightness is not None:
+            values["ha_level"] = brightness / 255
+        values["ha_on"] = int(is_on)
+        message = ";".join(f"{name}={value:.9g}" for name, value in values.items())
+        if await self._exchange(message.encode("ascii")) != f"ok {len(values)}".encode("ascii"):
+            raise ElementalError("Board did not accept the RGB command")
+
+        for _ in range(3):
+            await asyncio.sleep(0.04)
+            state = await self.async_read_light()
             if (
-                isinstance(item, dict)
-                and not item.get("link")
-                and isinstance(name := item.get("name"), str)
-                and _INPUT_NAME.fullmatch(name)
+                state.is_on == is_on
+                and (rgb is None or state.rgb_color == rgb)
+                and (brightness is None or state.brightness == brightness)
             ):
-                actions[name] = name
-        return actions
+                return state
+        raise ElementalError("The RGB graph did not confirm the requested settings")
 
     async def async_press(self, action_id: str) -> None:
         """Activate a network button and let the board release it on expiry."""
