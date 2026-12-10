@@ -21,6 +21,8 @@ from .api import ElementalError
 from .const import DOMAIN
 from .direct import LIGHT_EFFECTS
 
+_EFFECT_ALIASES = {"Радуга на всю ленту": "Фантазия", "Радуга бегущая": "Гирлянда"}
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -106,14 +108,16 @@ class ElementalLight(CoordinatorEntity[ElementalCoordinator], LightEntity):
         brightness: int | None = None,
         effect: str | None = None,
     ) -> None:
-        if effect is not None and effect not in LIGHT_EFFECTS:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="unknown_effect"
-            )
+        effect_id = None
+        if effect is not None:
+            try:
+                effect_id = LIGHT_EFFECTS.index(_EFFECT_ALIASES.get(effect, effect))
+            except ValueError as err:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN, translation_key="unknown_effect"
+                ) from err
         try:
-            await self.coordinator.async_set_light(
-                is_on, rgb, brightness, LIGHT_EFFECTS.index(effect) if effect is not None else None
-            )
+            await self.coordinator.async_set_light(is_on, rgb, brightness, effect_id)
         except ElementalError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="light_failed"

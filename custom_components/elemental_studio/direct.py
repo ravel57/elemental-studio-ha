@@ -21,7 +21,8 @@ _PULSE_MS = 250
 _RGB_CHANNELS = ("ha_red", "ha_green", "ha_blue")
 _LIGHT_PORTS = frozenset((*_RGB_CHANNELS, "ha_level", "ha_on"))
 _EFFECT_PORT = "ha_effect"
-LIGHT_EFFECTS = ("off", "Радуга на всю ленту", "Радуга бегущая", "Огонь")
+# Use scene names recognized by Yandex Smart Home. Positions are graph values.
+LIGHT_EFFECTS = ("off", "Фантазия", "Гирлянда", "Огонь")
 
 
 class UnsupportedBoard(ElementalError):
