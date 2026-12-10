@@ -1,27 +1,46 @@
 {
   "config": {
     "step": {
-      "user": {
+      "reauth_confirm": {
+        "title": "Обновление токена Elemental Studio",
+        "data": {
+          "token": "Токен Home Assistant"
+        }
+      },
+      "core": {
         "title": "Подключение к Elemental Studio",
         "data": {
           "url": "HTTPS-адрес сетевого ядра",
           "token": "Токен Home Assistant"
         }
       },
-      "reauth_confirm": {
-        "title": "Обновление токена Elemental Studio",
+      "user": {
+        "title": "Подключение Elemental Studio",
+        "menu_options": {
+          "board": "Плата напрямую",
+          "core": "Сетевое ядро"
+        }
+      },
+      "board": {
+        "title": "Подключение к плате Elemental",
         "data": {
-          "token": "Токен Home Assistant"
+          "host": "IPv4-адрес платы",
+          "port": "Порт Пульта (UDP)",
+          "board_key": "Ключ Пульта"
         }
       }
     },
     "error": {
       "cannot_connect": "Не удалось получить список действий. Проверьте адрес, сертификат и настройки сетевого ядра.",
       "invalid_auth": "Введите токен из конфигурации Elemental. Токен состоит из 64 шестнадцатеричных символов.",
-      "invalid_url": "Укажите HTTPS-адрес в формате https://elemental.example.org:47825."
+      "invalid_url": "Укажите HTTPS-адрес в формате https://elemental.example.org:47825.",
+      "invalid_ip": "Введите IPv4-адрес платы.",
+      "invalid_board_key": "Ключ Пульта состоит из 64 шестнадцатеричных символов.",
+      "cannot_connect_board": "Плата не ответила или не прочитан список кнопок. Проверьте адрес, порт, ключ и приём команд Пульта.",
+      "unsupported_board": "Нужна прошивка с поддержкой манифеста и импульсов сетевых кнопок (NET-12)."
     },
     "abort": {
-      "already_configured": "Это сетевое ядро уже подключено.",
+      "already_configured": "Это подключение уже настроено.",
       "reauth_successful": "Токен Elemental Studio обновлён."
     }
   },

@@ -1,27 +1,46 @@
 {
   "config": {
     "step": {
-      "user": {
+      "reauth_confirm": {
+        "title": "Update the Elemental Studio token",
+        "data": {
+          "token": "Home Assistant token"
+        }
+      },
+      "core": {
         "title": "Connect to Elemental Studio",
         "data": {
           "url": "Network core HTTPS URL",
           "token": "Home Assistant token"
         }
       },
-      "reauth_confirm": {
-        "title": "Update the Elemental Studio token",
+      "user": {
+        "title": "Connect to Elemental Studio",
+        "menu_options": {
+          "board": "Direct board connection",
+          "core": "Network core"
+        }
+      },
+      "board": {
+        "title": "Connect to an Elemental board",
         "data": {
-          "token": "Home Assistant token"
+          "host": "Board IPv4 address",
+          "port": "Remote UDP port",
+          "board_key": "Remote key"
         }
       }
     },
     "error": {
       "cannot_connect": "Could not read actions. Check the URL, certificate, and network core settings.",
       "invalid_auth": "Enter the 64-character hexadecimal token from the Elemental configuration.",
-      "invalid_url": "Enter an HTTPS origin such as https://elemental.example.org:47825."
+      "invalid_url": "Enter an HTTPS origin such as https://elemental.example.org:47825.",
+      "invalid_ip": "Enter the board IPv4 address.",
+      "invalid_board_key": "Enter the 64-character hexadecimal Remote key.",
+      "cannot_connect_board": "Could not read the board buttons. Check its address, port, Remote key, and whether Remote control is enabled.",
+      "unsupported_board": "Install firmware with support for manifests and timed button presses (NET-12)."
     },
     "abort": {
-      "already_configured": "This network core is already configured.",
+      "already_configured": "This connection is already configured.",
       "reauth_successful": "The Elemental Studio token was updated."
     }
   },

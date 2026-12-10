@@ -1,26 +1,79 @@
-"""Configure an Elemental Studio network core from Home Assistant."""
+"""Connect to an Elemental board or network core from Home Assistant."""
 
+from ipaddress import IPv4Address
 from typing import Any
 
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
-from homeassistant.const import CONF_TOKEN, CONF_URL
+from homeassistant.const import CONF_HOST, CONF_PORT, CONF_TOKEN, CONF_URL
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 import voluptuous as vol
 
 from .api import TOKEN, ElementalAuthError, ElementalClient, ElementalError, parse_origin
-from .const import DOMAIN
+from .const import CONF_BOARD_KEY, DOMAIN
+from .direct import DEFAULT_PORT, DirectBoardClient, UnsupportedBoard
 
 
 class ElementalConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Connect to a network core and verify the configured actions."""
+    """Verify the endpoint and find its configured actions."""
 
     VERSION = 1
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        return await self._async_configure("user", user_input)
+        return self.async_show_menu(step_id="user", menu_options=["board", "core"])
+
+    async def async_step_board(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                address = IPv4Address(user_input[CONF_HOST].strip())
+                if address.is_unspecified or address.is_multicast or int(address) == 0xFFFFFFFF:
+                    raise ValueError("Expected a board address")
+            except ValueError:
+                errors[CONF_HOST] = "invalid_ip"
+            key = user_input[CONF_BOARD_KEY].strip()
+            if not TOKEN.fullmatch(key):
+                errors[CONF_BOARD_KEY] = "invalid_board_key"
+            if not errors:
+                host = str(address)
+                port = user_input[CONF_PORT]
+                client = DirectBoardClient(host, port, bytes.fromhex(key))
+                try:
+                    await client.async_actions()
+                except UnsupportedBoard:
+                    errors["base"] = "unsupported_board"
+                except ElementalError:
+                    errors["base"] = "cannot_connect_board"
+                else:
+                    await self.async_set_unique_id(f"board:{host}:{port}")
+                    self._abort_if_unique_id_configured()
+                    return self.async_create_entry(
+                        title=f"Elemental ({host})",
+                        data={CONF_HOST: host, CONF_PORT: port, CONF_BOARD_KEY: key},
+                    )
+
+        return self.async_show_form(
+            step_id="board",
+            data_schema=vol.Schema({
+                vol.Required(CONF_HOST): TextSelector(),
+                vol.Required(CONF_PORT, default=DEFAULT_PORT): vol.All(
+                    vol.Coerce(int), vol.Range(min=1, max=65535)
+                ),
+                vol.Required(CONF_BOARD_KEY): TextSelector(
+                    TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                ),
+            }),
+            errors=errors,
+        )
+
+    async def async_step_core(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return await self._async_configure_core("core", user_input)
 
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
         return await self.async_step_reauth_confirm()
@@ -28,9 +81,9 @@ class ElementalConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reauth_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        return await self._async_configure("reauth_confirm", user_input)
+        return await self._async_configure_core("reauth_confirm", user_input)
 
-    async def _async_configure(
+    async def _async_configure_core(
         self, step: str, user_input: dict[str, Any] | None
     ) -> ConfigFlowResult:
         entry = self._get_reauth_entry() if step == "reauth_confirm" else None
