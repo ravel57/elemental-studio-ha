@@ -59,7 +59,7 @@ class ElementalCoordinator(DataUpdateCoordinator[ElementalData]):
             async with self._state_lock:
                 if isinstance(self.api, DirectBoardClient):
                     catalog = await self.api.async_catalog()
-                    light = await self.api.async_read_light() if catalog.rgb else None
+                    light = await self.api.async_read_light(catalog.effects) if catalog.rgb else None
                     return ElementalData(catalog.actions, light)
                 return ElementalData(await self.api.async_actions())
         except ElementalAuthError as err:
@@ -68,7 +68,11 @@ class ElementalCoordinator(DataUpdateCoordinator[ElementalData]):
             raise UpdateFailed(str(err)) from err
 
     async def async_set_light(
-        self, is_on: bool, rgb: tuple[int, int, int] | None = None, brightness: int | None = None
+        self,
+        is_on: bool,
+        rgb: tuple[int, int, int] | None = None,
+        brightness: int | None = None,
+        effect: int | None = None,
     ) -> None:
         """Publish the state confirmed by the board after changing the light."""
         try:
@@ -79,7 +83,14 @@ class ElementalCoordinator(DataUpdateCoordinator[ElementalData]):
                     or self.data.light is None
                 ):
                     raise ElementalError("Elemental light is unavailable")
-                state = await self.api.async_set_light(is_on, rgb, brightness)
+                supports_effects = self.data.light.effect is not None
+                if effect is not None and not supports_effects:
+                    raise ElementalError("The board graph does not support effects")
+                if rgb is not None and supports_effects and effect is None:
+                    effect = 0
+                state = await self.api.async_set_light(
+                    is_on, rgb, brightness, effects=supports_effects, effect=effect
+                )
                 self.async_set_updated_data(replace(self.data, light=state))
         except ElementalError:
             await self.async_request_refresh()

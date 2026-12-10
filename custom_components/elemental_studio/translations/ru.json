@@ -50,6 +50,9 @@
     },
     "light_failed": {
       "message": "Плата Elemental не подтвердила параметры RGB-ленты."
+    },
+    "unknown_effect": {
+      "message": "Этот режим RGB-ленты недоступен."
     }
   }
 }

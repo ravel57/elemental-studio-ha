@@ -50,6 +50,9 @@
     },
     "light_failed": {
       "message": "The Elemental board did not confirm the RGB light settings."
+    },
+    "unknown_effect": {
+      "message": "This RGB light effect is unavailable."
     }
   }
 }

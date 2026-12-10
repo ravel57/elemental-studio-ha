@@ -20,6 +20,8 @@ _TIMEOUT = 1.5
 _PULSE_MS = 250
 _RGB_CHANNELS = ("ha_red", "ha_green", "ha_blue")
 _LIGHT_PORTS = frozenset((*_RGB_CHANNELS, "ha_level", "ha_on"))
+_EFFECT_PORT = "ha_effect"
+LIGHT_EFFECTS = ("off", "Радуга на всю ленту", "Радуга бегущая", "Огонь")
 
 
 class UnsupportedBoard(ElementalError):
@@ -32,6 +34,7 @@ class BoardCatalog:
 
     actions: dict[str, str]
     rgb: bool
+    effects: bool = False
 
 
 @dataclass(frozen=True)
@@ -41,6 +44,7 @@ class RGBState:
     is_on: bool
     rgb_color: tuple[int, int, int]
     brightness: int
+    effect: int | None = None
 
 
 class DirectBoardClient:
@@ -114,15 +118,13 @@ class DirectBoardClient:
             raise ElementalError("Invalid board inputs")
         names = self._control_names(inputs)
         outputs = manifest.get("out")
-        if (
-            _LIGHT_PORTS <= names
-            and isinstance(outputs, list)
-            and _LIGHT_PORTS <= self._control_names(outputs)
-        ):
-            return BoardCatalog({}, True)
+        if isinstance(outputs, list):
+            output_names = self._control_names(outputs)
+            if _LIGHT_PORTS <= names and _LIGHT_PORTS <= output_names:
+                return BoardCatalog({}, True, _EFFECT_PORT in names & output_names)
         if manifest.get("lease") is not True:
             raise UnsupportedBoard("Board does not support timed button presses")
-        return BoardCatalog({name: name for name in sorted(names - _LIGHT_PORTS)}, False)
+        return BoardCatalog({name: name for name in sorted(names - _LIGHT_PORTS - {_EFFECT_PORT})}, False)
 
     @staticmethod
     def _control_names(items: list) -> set[str]:
@@ -135,7 +137,7 @@ class DirectBoardClient:
             and _INPUT_NAME.fullmatch(name)
         }
 
-    async def async_read_light(self) -> RGBState:
+    async def async_read_light(self, effects: bool = False) -> RGBState:
         """Read the graph's actual RGB settings from its network indicators."""
         reply = await self._exchange(b"?states")
         heading, _, fields = reply.partition(b" ")
@@ -146,11 +148,16 @@ class DirectBoardClient:
             name, separator, value = field.partition(b"=")
             if separator:
                 values[name] = value
+        effect = None
         try:
             channels = [float(values[name.encode("ascii")]) for name in _RGB_CHANNELS]
             red, green, blue, level, power = (
                 *channels, float(values[b"ha_level"]), float(values[b"ha_on"])
             )
+            if effects:
+                effect = int(values[_EFFECT_PORT.encode("ascii")])
+                if not 0 <= effect < len(LIGHT_EFFECTS):
+                    raise ValueError("Invalid graph effect")
         except (KeyError, ValueError) as err:
             raise ElementalError("The RGB graph has not reported all light settings") from err
         if not all(math.isfinite(value) for value in (red, green, blue, level, power)):
@@ -163,10 +170,16 @@ class DirectBoardClient:
             power >= 0.5,
             (to_byte(red), to_byte(green), to_byte(blue)),
             to_byte(level),
+            effect,
         )
 
     async def async_set_light(
-        self, is_on: bool, rgb: tuple[int, int, int] | None, brightness: int | None
+        self,
+        is_on: bool,
+        rgb: tuple[int, int, int] | None,
+        brightness: int | None,
+        effects: bool = False,
+        effect: int | None = None,
     ) -> RGBState:
         """Set only the requested fields, then read the result after the graph tick."""
         values = {}
@@ -174,6 +187,8 @@ class DirectBoardClient:
             values.update(zip(_RGB_CHANNELS, (channel / 255 for channel in rgb), strict=True))
         if brightness is not None:
             values["ha_level"] = brightness / 255
+        if effect is not None:
+            values[_EFFECT_PORT] = effect
         values["ha_on"] = int(is_on)
         message = ";".join(f"{name}={value:.9g}" for name, value in values.items())
         if await self._exchange(message.encode("ascii")) != f"ok {len(values)}".encode("ascii"):
@@ -181,11 +196,12 @@ class DirectBoardClient:
 
         for _ in range(3):
             await asyncio.sleep(0.04)
-            state = await self.async_read_light()
+            state = await self.async_read_light(effects)
             if (
                 state.is_on == is_on
                 and (rgb is None or state.rgb_color == rgb)
                 and (brightness is None or state.brightness == brightness)
+                and (effect is None or state.effect == effect)
             ):
                 return state
         raise ElementalError("The RGB graph did not confirm the requested settings")

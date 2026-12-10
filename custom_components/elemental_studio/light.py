@@ -2,7 +2,14 @@
 
 from typing import Any
 
-from homeassistant.components.light import ATTR_BRIGHTNESS, ATTR_RGB_COLOR, ColorMode, LightEntity
+from homeassistant.components.light import (
+    ATTR_BRIGHTNESS,
+    ATTR_EFFECT,
+    ATTR_RGB_COLOR,
+    ColorMode,
+    LightEntity,
+    LightEntityFeature,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -12,6 +19,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from . import ElementalConfigEntry, ElementalCoordinator
 from .api import ElementalError
 from .const import DOMAIN
+from .direct import LIGHT_EFFECTS
 
 
 async def async_setup_entry(
@@ -70,17 +78,42 @@ class ElementalLight(CoordinatorEntity[ElementalCoordinator], LightEntity):
         state = self.coordinator.data.light
         return state.brightness if state is not None else None
 
+    @property
+    def effect(self) -> str | None:
+        state = self.coordinator.data.light
+        return LIGHT_EFFECTS[state.effect] if state is not None and state.effect is not None else None
+
+    @property
+    def effect_list(self) -> list[str] | None:
+        return list(LIGHT_EFFECTS) if self.effect is not None else None
+
+    @property
+    def supported_features(self) -> LightEntityFeature:
+        return LightEntityFeature.EFFECT if self.effect is not None else LightEntityFeature(0)
+
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self._set_light(True, kwargs.get(ATTR_RGB_COLOR), kwargs.get(ATTR_BRIGHTNESS))
+        await self._set_light(
+            True, kwargs.get(ATTR_RGB_COLOR), kwargs.get(ATTR_BRIGHTNESS), kwargs.get(ATTR_EFFECT)
+        )
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._set_light(False)
 
     async def _set_light(
-        self, is_on: bool, rgb: tuple[int, int, int] | None = None, brightness: int | None = None
+        self,
+        is_on: bool,
+        rgb: tuple[int, int, int] | None = None,
+        brightness: int | None = None,
+        effect: str | None = None,
     ) -> None:
+        if effect is not None and effect not in LIGHT_EFFECTS:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="unknown_effect"
+            )
         try:
-            await self.coordinator.async_set_light(is_on, rgb, brightness)
+            await self.coordinator.async_set_light(
+                is_on, rgb, brightness, LIGHT_EFFECTS.index(effect) if effect is not None else None
+            )
         except ElementalError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="light_failed"
